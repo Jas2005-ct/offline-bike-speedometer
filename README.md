@@ -10,7 +10,9 @@ accompanying guide document.
 
 ## Get the APK (no local Android Studio needed)
 
-Every push to `main` triggers the GitHub Actions workflow
+Branch flow is `feature/**` → `development` → `master` (PRs). Pushes to
+`master`, `development`, and `feature/**` branches — and pull requests
+into `master`/`development` — trigger the GitHub Actions workflow
 `.github/workflows/build-apk.yml`, which compiles the app on GitHub's
 machines and attaches `app-debug.apk` as a workflow artifact:
 

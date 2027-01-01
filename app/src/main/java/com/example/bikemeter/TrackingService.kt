@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.concurrent.Executors
 
 data class Ride(
     val running: Boolean = false,
@@ -22,6 +23,7 @@ data class Ride(
     val metres: Double = 0.0,
     val movingMs: Long = 0,
     val gpsOk: Boolean = false,
+    val accuracyMeters: Float? = null,
     val activeTripId: Long = 0
 ) {
     val km get() = metres / 1000
@@ -48,6 +50,7 @@ class TrackingService : Service() {
     }
 
     private val db by lazy { Db.getInstance(this) }
+    private val ioExecutor = Executors.newSingleThreadExecutor()
     private var last: Location? = null
     private var started = false
     private var finalized = false
@@ -62,7 +65,7 @@ class TrackingService : Service() {
             if (!r.running || r.paused) return
             // ignore weak GPS readings (do not move `last`, gap logic resyncs later)
             if (!loc.hasAccuracy() || loc.accuracy > 20f) {
-                Tracker.ride.value = r.copy(gpsOk = false, speed = 0.0)
+                Tracker.ride.value = r.copy(gpsOk = false, speed = 0.0, accuracyMeters = null)
                 return
             }
             val rawKmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
@@ -89,10 +92,11 @@ class TrackingService : Service() {
             last = loc
             Tracker.ride.value = r.copy(
                 speed = if (moving) smoothedKmh else 0.0,
-                top = if (moving && (accepted || prev == null)) maxOf(r.top, rawKmh) else r.top,
+                top = if (moving && (accepted || prev == null)) maxOf(r.top, smoothedKmh) else r.top,
                 metres = metres,
                 movingMs = ms,
-                gpsOk = true
+                gpsOk = true,
+                accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else null
             )
             if (accepted) maybeCheckpoint(force = false)
             maybeNotify()
@@ -100,7 +104,11 @@ class TrackingService : Service() {
 
         override fun onProviderEnabled(provider: String) {}
         override fun onProviderDisabled(provider: String) {
-            Tracker.ride.value = Tracker.ride.value.copy(gpsOk = false, speed = 0.0)
+            Tracker.ride.value = Tracker.ride.value.copy(
+                gpsOk = false,
+                speed = 0.0,
+                accuracyMeters = null
+            )
         }
         @Deprecated("Deprecated in Java")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
@@ -184,10 +192,17 @@ class TrackingService : Service() {
         finalized = true
         val r = Tracker.ride.value
         if (r.activeTripId != 0L) {
-            if (r.metres > 50) db.finishTrip(r.activeTripId, r.km, r.movingMs, r.top)
-            else db.discardTrip(r.activeTripId)   // too short to be a real trip
+            ioExecutor.execute {
+                if (r.metres > 50) db.finishTrip(r.activeTripId, r.km, r.movingMs, r.top)
+                else db.discardTrip(r.activeTripId)   // too short to be a real trip
+            }
         }
-        Tracker.ride.value = r.copy(running = false, paused = false, speed = 0.0)
+        Tracker.ride.value = r.copy(
+            running = false,
+            paused = false,
+            speed = 0.0,
+            accuracyMeters = null
+        )
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -203,7 +218,12 @@ class TrackingService : Service() {
     private fun checkpoint(force: Boolean) {
         val r = Tracker.ride.value
         if (r.activeTripId == 0L) return
-        db.checkpointTrip(r.activeTripId, r.km, r.movingMs, r.top)
+        val km = r.km
+        val movingMs = r.movingMs
+        val top = r.top
+        ioExecutor.execute {
+            db.checkpointTrip(r.activeTripId, km, movingMs, top)
+        }
         checkpointMetres = r.metres
         checkpointAtElapsedMs = SystemClock.elapsedRealtime()
     }
@@ -273,8 +293,14 @@ class TrackingService : Service() {
             // recovered on next launch (§6 recovery card) or sticky restart.
             checkpoint(force = true)
             val r = Tracker.ride.value
-            Tracker.ride.value = r.copy(running = false, paused = false, speed = 0.0)
+            Tracker.ride.value = r.copy(
+                running = false,
+                paused = false,
+                speed = 0.0,
+                accuracyMeters = null
+            )
         }
+        ioExecutor.shutdown()
         super.onDestroy()
     }
 
