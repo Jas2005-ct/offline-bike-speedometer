@@ -4,20 +4,33 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- outer ring -->
+
+    <!-- Gauge background track arc (260 deg sweep) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34.08,70.71 A26,26 0 1,1 73.92,70.71"
+        android:strokeColor="#1B212B"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.5" />
+
+    <!-- Active Electric Cyan speed arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34.08,70.71 A26,26 0 1,1 76.52,41.0"
+        android:strokeColor="#00E5FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.5" />
+
+    <!-- Speedometer needle -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,18 a36,36 0 1,1 0,72 a36,36 0 1,1 0,-72" />
-    <!-- inner face -->
-    <path
-        android:fillColor="#111827"
-        android:pathData="M54,26 a28,28 0 1,1 0,56 a28,28 0 1,1 0,-56" />
-    <!-- needle pointing up-right -->
+        android:pathData="M55.25,56.16 L71.32,44.0 L52.75,51.84 Z" />
+
+    <!-- Center hub -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,54 L69,35 L74,40 L59,59 Z" />
-    <!-- hub -->
+        android:pathData="M54,49.5 A4.5,4.5 0 1,1 54,58.5 A4.5,4.5 0 1,1 54,49.5" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,49 a5,5 0 1,1 0,10 a5,5 0 1,1 0,-10" />
+        android:fillColor="#00E5FF"
+        android:pathData="M54,52 A2,2 0 1,1 54,56 A2,2 0 1,1 54,52" />
 </vector>
