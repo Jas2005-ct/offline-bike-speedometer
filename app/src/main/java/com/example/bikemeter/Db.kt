@@ -26,8 +26,17 @@ data class Fill(
     val createdAt: Long = 0
 )
 
+data class FillEntry(
+    val fill: Fill,
+    val kmPerLitre: Double?
+)
+
 class Db private constructor(context: Context) :
     SQLiteOpenHelper(context, "bike.db", null, DATABASE_VERSION) {
+
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
 
     companion object {
         private const val DATABASE_VERSION = 1
@@ -157,6 +166,18 @@ class Db private constructor(context: Context) :
             arrayOf(limit.toString())
         ).use { buildList { while (it.moveToNext()) add(it.toFill()) } }
 
+    fun recentFillsWithMileage(limit: Int = 10): List<FillEntry> {
+        val fills = recentFills(limit + 1)
+        return fills.take(limit).mapIndexed { index, fill ->
+            val prev = fills.getOrNull(index + 1)
+            val kmPerL = if (prev != null && fill.litres > 0) {
+                val diff = fill.odoKm - prev.odoKm
+                if (diff > 0) diff / fill.litres else null
+            } else null
+            FillEntry(fill = fill, kmPerLitre = kmPerL)
+        }
+    }
+
     // km per litre between the last two full tanks; null if data is unusable
     fun mileage(): Double? =
         readableDatabase.rawQuery(
@@ -183,7 +204,7 @@ class Db private constructor(context: Context) :
                 val km = it.getDouble(2)
                 val movingMs = it.getLong(3)
                 val avg = if (movingMs > 0) km / (movingMs / 3_600_000.0) else 0.0
-                val ended = it.getLong(1)
+                val ended = if (it.isNull(1)) 0L else it.getLong(1)
                 sb.append(fmt.format(it.getLong(0))).append(',')
                     .append(if (ended > 0) fmt.format(ended) else "").append(',')
                     .append("%.3f".format(Locale.US, km)).append(',')
