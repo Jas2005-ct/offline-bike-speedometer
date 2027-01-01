@@ -246,7 +246,7 @@ class TrackingService : Service() {
             .setOnlyAlertOnce(true)
             .addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(this, android.R.drawable.ic_menu_close), "Stop",
+                    Icon.createWithResource(this, R.drawable.ic_stop), "Stop",
                     serviceIntent(ACTION_STOP, 2)
                 ).build()
             )
